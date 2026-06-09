@@ -1,0 +1,470 @@
+<!-- =============================================== -->
+<!-- FILE: templates/leave/history.html -->
+<!-- =============================================== -->
+{% extends "base.html" %}
+{% block title %}Leave History{% endblock %}
+{% block content %}
+<div class="container-fluid">
+    <div class="row mb-3">
+        <div class="col">
+            <h2><i class="bi bi-calendar-check"></i> Leave History</h2>
+        </div>
+        <div class="col-auto">
+            <button class="btn btn-success" onclick="exportToCSV('leaves.csv', '/leave/api/export')">
+                <i class="bi bi-download"></i> Export CSV
+            </button>
+        </div>
+    </div>
+    <div class="card">
+        <div class="card-body">
+            <div class="mb-3">
+                <select class="form-select w-auto" id="statusFilter" onchange="filterLeaves()">
+                    <option value="">All Status</option>
+                    <option value="pending">Pending</option>
+                    <option value="approved">Approved</option>
+                    <option value="rejected">Rejected</option>
+                </select>
+            </div>
+            <div id="leavesTable"></div>
+        </div>
+    </div>
+</div>
+<script>
+let allLeaves = [];
+async function loadLeaves() {
+    allLeaves = await getData('/leave/api/requests');
+    displayLeaves(allLeaves);
+}
+function filterLeaves() {
+    const status = document.getElementById('statusFilter').value;
+    const filtered = status ? allLeaves.filter(l => l.status === status) : allLeaves;
+    displayLeaves(filtered);
+}
+function displayLeaves(leaves) {
+    createTable(leaves, [
+        { label: 'Type', field: 'leave_type' },
+        { label: 'Start Date', field: 'start_date', format: v => formatDate(v) },
+        { label: 'End Date', field: 'end_date', format: v => formatDate(v) },
+        { label: 'Days', field: 'days_count' },
+        { label: 'Status', field: 'status', format: v => `<span class="badge bg-${getStatusBadgeClass(v)}">${v}</span>` },
+        { label: 'Approved By', field: 'approved_by' }
+    ], 'leavesTable');
+}
+loadLeaves();
+</script>
+{% endblock %}
+
+<!-- =============================================== -->
+<!-- FILE: templates/leave/manage.html -->
+<!-- =============================================== -->
+{% extends "base.html" %}
+{% block title %}Manage Leave Requests{% endblock %}
+{% block content %}
+<div class="container-fluid">
+    <h2><i class="bi bi-check-circle"></i> Manage Leave Requests</h2>
+    <div class="card">
+        <div class="card-body">
+            <div id="requestsTable"></div>
+        </div>
+    </div>
+</div>
+<script>
+async function loadRequests() {
+    const requests = await getData('/leave/api/requests?status=pending');
+    createTable(requests, [
+        { label: 'Employee', field: 'employee_name' },
+        { label: 'Type', field: 'leave_type' },
+        { label: 'Dates', field: 'start_date', format: (v, row) => `${formatDate(v)} to ${formatDate(row.end_date)}` },
+        { label: 'Days', field: 'days_count' },
+        { label: 'Reason', field: 'reason' },
+        { label: 'Actions', field: 'id', format: id => `
+            <button class="btn btn-sm btn-success" onclick="approveRequest(${id})"><i class="bi bi-check"></i> Approve</button>
+            <button class="btn btn-sm btn-danger" onclick="rejectRequest(${id})"><i class="bi bi-x"></i> Reject</button>
+        `}
+    ], 'requestsTable');
+}
+async function approveRequest(id) {
+    await putData(\`/leave/api/requests/\${id}\`, { action: 'approve' });
+    showAlert('Approved', 'success');
+    loadRequests();
+}
+async function rejectRequest(id) {
+    await putData(\`/leave/api/requests/\${id}\`, { action: 'reject' });
+    showAlert('Rejected', 'info');
+    loadRequests();
+}
+loadRequests();
+</script>
+{% endblock %}
+
+<!-- =============================================== -->
+<!-- FILE: templates/training/browse.html -->
+<!-- =============================================== -->
+{% extends "base.html" %}
+{% block title %}Browse Training{% endblock %}
+{% block content %}
+<div class="container-fluid">
+    <h2><i class="bi bi-book"></i> Browse Training Programs</h2>
+    <div class="row" id="programsGrid"></div>
+</div>
+<script>
+async function loadPrograms() {
+    const programs = await getData('/training/api/programs');
+    const grid = document.getElementById('programsGrid');
+    grid.innerHTML = programs.map(p => `
+        <div class="col-md-4 mb-3">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h5>${p.title}</h5>
+                    <p class="text-muted small">${p.description}</p>
+                    <p><strong>Trainer:</strong> ${p.trainer}</p>
+                    <p><strong>Duration:</strong> ${p.duration_hours} hours</p>
+                    <p><strong>Date:</strong> ${formatDate(p.start_date)}</p>
+                    <span class="badge bg-${getStatusBadgeClass(p.status)}">${p.status}</span>
+                    <p class="mt-2"><small>${p.enrolled_count}/${p.max_participants} enrolled</small></p>
+                    ${p.is_enrolled ? '<button class="btn btn-secondary btn-sm" disabled>Already Enrolled</button>' : 
+                      p.enrolled_count < p.max_participants ? 
+                      \`<button class="btn btn-primary btn-sm" onclick="enroll(${p.id})">Enroll Now</button>\` :
+                      '<button class="btn btn-secondary btn-sm" disabled>Full</button>'}
+                </div>
+            </div>
+        </div>
+    `).join('');
+}
+async function enroll(id) {
+    await postData(\`/training/api/enroll/\${id}\`);
+    showAlert('Enrolled successfully!', 'success');
+    loadPrograms();
+}
+loadPrograms();
+</script>
+{% endblock %}
+
+<!-- =============================================== -->
+<!-- FILE: templates/training/manage.html -->
+<!-- =============================================== -->
+{% extends "base.html" %}
+{% block title %}Manage Training{% endblock %}
+{% block content %}
+<div class="container-fluid">
+    <div class="row mb-3">
+        <div class="col"><h2><i class="bi bi-gear"></i> Manage Training Programs</h2></div>
+        <div class="col-auto">
+            <button class="btn btn-primary" onclick="showModal('createModal')">
+                <i class="bi bi-plus"></i> Create Program
+            </button>
+        </div>
+    </div>
+    <div class="card">
+        <div class="card-body"><div id="programsTable"></div></div>
+    </div>
+</div>
+
+<div class="modal fade" id="createModal">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5>Create Training Program</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="createForm">
+                    <input type="text" name="title" class="form-control mb-2" placeholder="Title" required>
+                    <textarea name="description" class="form-control mb-2" placeholder="Description" required></textarea>
+                    <input type="text" name="trainer" class="form-control mb-2" placeholder="Trainer">
+                    <input type="datetime-local" name="start_date" class="form-control mb-2" required>
+                    <input type="datetime-local" name="end_date" class="form-control mb-2" required>
+                    <input type="number" name="duration_hours" class="form-control mb-2" placeholder="Duration (hours)">
+                    <button type="submit" class="btn btn-primary">Create</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+async function loadPrograms() {
+    const programs = await getData('/training/api/programs');
+    createTable(programs, [
+        { label: 'Title', field: 'title' },
+        { label: 'Trainer', field: 'trainer' },
+        { label: 'Start Date', field: 'start_date', format: v => formatDate(v) },
+        { label: 'Duration', field: 'duration_hours', format: v => v + ' hrs' },
+        { label: 'Enrolled', field: 'enrolled_count', format: (v, row) => \`\${v}/\${row.max_participants}\` },
+        { label: 'Status', field: 'status', format: v => \`<span class="badge bg-\${getStatusBadgeClass(v)}">\${v}</span>\` },
+        { label: 'Actions', field: 'id', format: id => \`<button class="btn btn-sm btn-danger" onclick="deleteProgram(\${id})"><i class="bi bi-trash"></i></button>\` }
+    ], 'programsTable');
+}
+document.getElementById('createForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const data = Object.fromEntries(new FormData(e.target));
+    await postData('/training/api/programs', data);
+    showAlert('Program created!', 'success');
+    hideModal('createModal');
+    e.target.reset();
+    loadPrograms();
+});
+async function deleteProgram(id) {
+    if (confirm('Delete this program?')) {
+        await deleteData(\`/training/api/programs/\${id}\`);
+        showAlert('Deleted', 'success');
+        loadPrograms();
+    }
+}
+loadPrograms();
+</script>
+{% endblock %}
+
+<!-- =============================================== -->
+<!-- FILE: templates/training/enroll.html -->
+<!-- =============================================== -->
+{% extends "base.html" %}
+{% block title %}My Enrollments{% endblock %}
+{% block content %}
+<div class="container-fluid">
+    <h2><i class="bi bi-bookmark"></i> My Enrollments</h2>
+    <div class="card">
+        <div class="card-body"><div id="enrollmentsTable"></div></div>
+    </div>
+</div>
+<script>
+async function loadEnrollments() {
+    const enrollments = await getData('/training/api/enrollments');
+    createTable(enrollments, [
+        { label: 'Program', field: 'training_title' },
+        { label: 'Enrolled On', field: 'enrollment_date', format: v => formatDate(v) },
+        { label: 'Status', field: 'status', format: v => \`<span class="badge bg-\${getStatusBadgeClass(v)}">\${v}</span>\` },
+        { label: 'Rating', field: 'rating', format: v => v ? '⭐'.repeat(v) : '-' },
+        { label: 'Actions', field: 'id', format: id => \`<button class="btn btn-sm btn-danger" onclick="cancel(\${id})">Cancel</button>\` }
+    ], 'enrollmentsTable');
+}
+async function cancel(id) {
+    if (confirm('Cancel enrollment?')) {
+        await deleteData(\`/training/api/enrollments/\${id}\`);
+        showAlert('Cancelled', 'info');
+        loadEnrollments();
+    }
+}
+loadEnrollments();
+</script>
+{% endblock %}
+
+<!-- =============================================== -->
+<!-- FILE: templates/attendance/regularize.html -->
+<!-- =============================================== -->
+{% extends "base.html" %}
+{% block title %}Regularize Attendance{% endblock %}
+{% block content %}
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-md-8">
+            <div class="card">
+                <div class="card-header"><h5>Submit Regularization Request</h5></div>
+                <div class="card-body">
+                    <form id="attendanceForm">
+                        <div class="mb-3">
+                            <label>Attendance Date *</label>
+                            <input type="date" name="attendance_date" class="form-control" required>
+                        </div>
+                        <div class="mb-3">
+                            <label>Original Status</label>
+                            <select name="original_status" class="form-select">
+                                <option value="absent">Absent</option>
+                                <option value="half-day">Half Day</option>
+                                <option value="late">Late</option>
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label>Reason *</label>
+                            <textarea name="reason" class="form-control" rows="4" required></textarea>
+                        </div>
+                        <button type="submit" class="btn btn-primary">Submit Request</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card">
+                <div class="card-header"><h6>Recent Requests</h6></div>
+                <div class="card-body"><div id="recentRequests"></div></div>
+            </div>
+        </div>
+    </div>
+</div>
+<script>
+document.getElementById('attendanceForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const data = Object.fromEntries(new FormData(e.target));
+    data.requested_status = 'present';
+    await postData('/attendance/api/requests', data);
+    showAlert('Request submitted!', 'success');
+    e.target.reset();
+    loadRecent();
+});
+async function loadRecent() {
+    const requests = await getData('/attendance/api/requests');
+    const html = requests.slice(0, 5).map(r => \`
+        <div class="mb-2">
+            <small>${formatDate(r.attendance_date)}</small>
+            <span class="badge bg-${getStatusBadgeClass(r.status)}">${r.status}</span>
+        </div>
+    \`).join('');
+    document.getElementById('recentRequests').innerHTML = html || '<p class="text-muted">No requests</p>';
+}
+loadRecent();
+</script>
+{% endblock %}
+
+<!-- =============================================== -->
+<!-- FILE: templates/attendance/manage.html -->
+<!-- =============================================== -->
+{% extends "base.html" %}
+{% block title %}Manage Attendance{% endblock %}
+{% block content %}
+<div class="container-fluid">
+    <h2><i class="bi bi-clock-history"></i> Manage Attendance Requests</h2>
+    <div class="card">
+        <div class="card-body"><div id="requestsTable"></div></div>
+    </div>
+</div>
+<script>
+async function loadRequests() {
+    const requests = await getData('/attendance/api/requests?status=pending');
+    createTable(requests, [
+        { label: 'Employee', field: 'employee_name' },
+        { label: 'Date', field: 'attendance_date', format: v => formatDate(v) },
+        { label: 'Original', field: 'original_status' },
+        { label: 'Requested', field: 'requested_status' },
+        { label: 'Reason', field: 'reason' },
+        { label: 'Actions', field: 'id', format: id => \`
+            <button class="btn btn-sm btn-success" onclick="approve(\${id})"><i class="bi bi-check"></i></button>
+            <button class="btn btn-sm btn-danger" onclick="reject(\${id})"><i class="bi bi-x"></i></button>
+        \`}
+    ], 'requestsTable');
+}
+async function approve(id) {
+    await putData(\`/attendance/api/requests/\${id}\`, { action: 'approve' });
+    showAlert('Approved', 'success');
+    loadRequests();
+}
+async function reject(id) {
+    await putData(\`/attendance/api/requests/\${id}\`, { action: 'reject' });
+    showAlert('Rejected', 'info');
+    loadRequests();
+}
+loadRequests();
+</script>
+{% endblock %}
+
+<!-- =============================================== -->
+<!-- FILE: templates/analytics/attrition.html -->
+<!-- =============================================== -->
+{% extends "base.html" %}
+{% block title %}Attrition Analytics{% endblock %}
+{% block content %}
+<div class="container-fluid">
+    <h2><i class="bi bi-graph-up"></i> Employee Attrition Prediction</h2>
+    
+    <div class="row mb-4">
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header"><h5>Train Models</h5></div>
+                <div class="card-body">
+                    <button class="btn btn-primary mb-2 w-100" onclick="train('random_forest')">
+                        Train Random Forest
+                    </button>
+                    <button class="btn btn-success w-100" onclick="train('logistic_regression')">
+                        Train Logistic Regression
+                    </button>
+                    <div id="trainResults" class="mt-3"></div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header"><h5>Predict Attrition</h5></div>
+                <div class="card-body">
+                    <form id="predictForm">
+                        <input type="number" name="age" class="form-control mb-2" placeholder="Age" required>
+                        <input type="number" name="years_at_company" class="form-control mb-2" placeholder="Years at Company" required>
+                        <input type="number" name="salary" class="form-control mb-2" placeholder="Salary" required>
+                        <select name="department" class="form-select mb-2" required>
+                            <option value="Engineering">Engineering</option>
+                            <option value="Sales">Sales</option>
+                            <option value="Marketing">Marketing</option>
+                            <option value="HR">HR</option>
+                            <option value="Finance">Finance</option>
+                        </select>
+                        <input type="number" name="satisfaction_score" class="form-control mb-2" placeholder="Satisfaction (1-5)" min="1" max="5" step="0.1" required>
+                        <button type="submit" class="btn btn-primary">Predict</button>
+                    </form>
+                    <div id="predictResults" class="mt-3"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="row">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header"><h5>Model Comparison</h5></div>
+                <div class="card-body">
+                    <canvas id="comparisonChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+async function train(modelType) {
+    showLoading('Training model...');
+    const result = await postData('/analytics/api/train', { model_type: modelType });
+    hideLoading();
+    
+    document.getElementById('trainResults').innerHTML = \`
+        <div class="alert alert-success">
+            <h6>\${modelType.replace('_', ' ').toUpperCase()} Trained!</h6>
+            <p>Accuracy: \${(result.metrics.accuracy * 100).toFixed(2)}%</p>
+            <p>Precision: \${(result.metrics.precision * 100).toFixed(2)}%</p>
+            <p>Recall: \${(result.metrics.recall * 100).toFixed(2)}%</p>
+            <hr>
+            <small><strong>Top Features:</strong><br>
+            \${Object.entries(result.metrics.feature_importance).slice(0, 5).map(([k,v]) => \`\${k}: \${(v*100).toFixed(1)}%\`).join('<br>')}</small>
+        </div>
+    \`;
+}
+
+document.getElementById('predictForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const employeeData = Object.fromEntries(new FormData(e.target));
+    // Add missing fields with defaults
+    employeeData.job_level = 'Mid';
+    employeeData.performance_rating = 3.5;
+    employeeData.work_life_balance = 3.0;
+    employeeData.promotions_last_5years = 1;
+    employeeData.training_hours_last_year = 20;
+    employeeData.distance_from_home = 10;
+    employeeData.overtime_hours_per_month = 15;
+    
+    const result = await postData('/analytics/api/predict', {
+        model_type: 'random_forest',
+        employee_data: employeeData
+    });
+    
+    const riskColor = result.risk_level === 'High' ? 'danger' : result.risk_level === 'Medium' ? 'warning' : 'success';
+    
+    document.getElementById('predictResults').innerHTML = \`
+        <div class="alert alert-\${riskColor}">
+            <h6>Prediction Results</h6>
+            <p><strong>Attrition Risk:</strong> \${result.risk_level}</p>
+            <p><strong>Probability:</strong> \${(result.probability.attrition * 100).toFixed(2)}%</p>
+            <div class="progress">
+                <div class="progress-bar bg-\${riskColor}" style="width: \${result.probability.attrition * 100}%"></div>
+            </div>
+        </div>
+    \`;
+});
+</script>
+{% endblock %}

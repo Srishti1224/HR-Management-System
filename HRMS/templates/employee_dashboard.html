@@ -1,0 +1,298 @@
+<!-- ===== EMPLOYEE DASHBOARD (employee_dashboard.html) ===== -->
+{% extends "base.html" %}
+
+{% block title %}Employee Dashboard{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row mb-4">
+        <div class="col">
+            <h2><i class="bi bi-speedometer2"></i> Employee Dashboard</h2>
+            <p class="text-muted">Welcome back, {{ current_user.full_name }}!</p>
+        </div>
+    </div>
+    
+    <!-- Stats Cards -->
+    <div class="row mb-4">
+        <div class="col-md-3">
+            <div class="card stat-card primary">
+                <div class="card-body">
+                    <div class="stat-label">Leave Requests</div>
+                    <h3 class="stat-value" id="leaveCount">-</h3>
+                    <small class="text-muted">Total submitted</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card stat-card success">
+                <div class="card-body">
+                    <div class="stat-label">Approved Leaves</div>
+                    <h3 class="stat-value" id="approvedCount">-</h3>
+                    <small class="text-muted">This year</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card stat-card warning">
+                <div class="card-body">
+                    <div class="stat-label">Training Programs</div>
+                    <h3 class="stat-value" id="enrolledCount">-</h3>
+                    <small class="text-muted">Enrolled</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card stat-card danger">
+                <div class="card-body">
+                    <div class="stat-label">Attendance</div>
+                    <h3 class="stat-value" id="attendanceCount">-</h3>
+                    <small class="text-muted">Pending requests</small>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Quick Actions -->
+    <div class="row mb-4">
+        <div class="col-md-12">
+            <div class="card">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="mb-0"><i class="bi bi-lightning-fill"></i> Quick Actions</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row text-center">
+                        <div class="col-md-3">
+                            <div class="feature-card">
+                                <a href="{{ url_for('leave.apply_page') }}" class="text-decoration-none">
+                                    <i class="bi bi-calendar-plus text-primary"></i>
+                                    <h6 class="mt-2">Apply Leave</h6>
+                                </a>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="feature-card">
+                                <a href="{{ url_for('training.browse_page') }}" class="text-decoration-none">
+                                    <i class="bi bi-book text-success"></i>
+                                    <h6 class="mt-2">Browse Training</h6>
+                                </a>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="feature-card">
+                                <a href="{{ url_for('attendance.regularize_page') }}" class="text-decoration-none">
+                                    <i class="bi bi-clock-history text-warning"></i>
+                                    <h6 class="mt-2">Regularize Attendance</h6>
+                                </a>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="feature-card">
+                                <a href="{{ url_for('leave.history_page') }}" class="text-decoration-none">
+                                    <i class="bi bi-list-check text-info"></i>
+                                    <h6 class="mt-2">View History</h6>
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Recent Activity -->
+    <div class="row">
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="bi bi-calendar-event"></i> Recent Leave Requests</h5>
+                </div>
+                <div class="card-body">
+                    <div id="recentLeaves">Loading...</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="bi bi-book"></i> My Training Programs</h5>
+                </div>
+                <div class="card-body">
+                    <div id="recentTrainings">Loading...</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+<script>
+    loadEmployeeDashboard();
+</script>
+{% endblock %}
+
+<!-- ===== ADMIN DASHBOARD (admin_dashboard.html) ===== -->
+<!-- Save this as a separate file: templates/admin_dashboard.html -->
+
+{% extends "base.html" %}
+
+{% block title %}Admin Dashboard{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row mb-4">
+        <div class="col">
+            <h2><i class="bi bi-shield-check"></i> Admin Dashboard</h2>
+            <p class="text-muted">Manage your organization's HR processes</p>
+        </div>
+    </div>
+    
+    <!-- Stats Cards -->
+    <div class="row mb-4">
+        <div class="col-md-3">
+            <div class="card stat-card primary">
+                <div class="card-body">
+                    <div class="stat-label">Pending Leaves</div>
+                    <h3 class="stat-value" id="pendingLeaves">-</h3>
+                    <small class="text-muted">Awaiting approval</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card stat-card success">
+                <div class="card-body">
+                    <div class="stat-label">Active Trainings</div>
+                    <h3 class="stat-value" id="activeTrainings">-</h3>
+                    <small class="text-muted">Ongoing programs</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card stat-card warning">
+                <div class="card-body">
+                    <div class="stat-label">Attendance Requests</div>
+                    <h3 class="stat-value" id="pendingAttendance">-</h3>
+                    <small class="text-muted">Pending review</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card stat-card danger">
+                <div class="card-body">
+                    <div class="stat-label">Total Employees</div>
+                    <h3 class="stat-value" id="totalEmployees">-</h3>
+                    <small class="text-muted">Active users</small>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Charts -->
+    <div class="row mb-4">
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="bi bi-pie-chart"></i> Leave Status Distribution</h5>
+                </div>
+                <div class="card-body">
+                    <canvas id="leaveChart"></canvas>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="bi bi-bar-chart"></i> Training Enrollments</h5>
+                </div>
+                <div class="card-body">
+                    <canvas id="trainingChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Quick Actions -->
+    <div class="row mb-4">
+        <div class="col-md-12">
+            <div class="card">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="mb-0"><i class="bi bi-lightning-fill"></i> Admin Actions</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row text-center">
+                        <div class="col-md-3">
+                            <div class="feature-card">
+                                <a href="{{ url_for('leave.manage_page') }}" class="text-decoration-none">
+                                    <i class="bi bi-check-circle text-primary"></i>
+                                    <h6 class="mt-2">Approve Leaves</h6>
+                                </a>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="feature-card">
+                                <a href="{{ url_for('training.manage_page') }}" class="text-decoration-none">
+                                    <i class="bi bi-plus-circle text-success"></i>
+                                    <h6 class="mt-2">Manage Training</h6>
+                                </a>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="feature-card">
+                                <a href="{{ url_for('attendance.manage_page') }}" class="text-decoration-none">
+                                    <i class="bi bi-clock text-warning"></i>
+                                    <h6 class="mt-2">Review Attendance</h6>
+                                </a>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="feature-card">
+                                <a href="{{ url_for('analytics.attrition_page') }}" class="text-decoration-none">
+                                    <i class="bi bi-graph-up text-danger"></i>
+                                    <h6 class="mt-2">Analytics</h6>
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Recent Activity -->
+    <div class="row">
+        <div class="col-md-12">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="bi bi-list-ul"></i> Pending Approvals</h5>
+                </div>
+                <div class="card-body">
+                    <ul class="nav nav-tabs mb-3" id="approvalTabs" role="tablist">
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link active" id="leaves-tab" data-bs-toggle="tab" data-bs-target="#leaves" type="button">
+                                Leave Requests <span class="badge bg-primary" id="leavesBadge">0</span>
+                            </button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link" id="attendance-tab" data-bs-toggle="tab" data-bs-target="#attendance" type="button">
+                                Attendance <span class="badge bg-warning" id="attendanceBadge">0</span>
+                            </button>
+                        </li>
+                    </ul>
+                    <div class="tab-content" id="approvalTabContent">
+                        <div class="tab-pane fade show active" id="leaves" role="tabpanel">
+                            <div id="pendingLeavesTable">Loading...</div>
+                        </div>
+                        <div class="tab-pane fade" id="attendance" role="tabpanel">
+                            <div id="pendingAttendanceTable">Loading...</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+<script>
+    loadAdminDashboard();
+</script>
+{% endblock %}

@@ -1,0 +1,251 @@
+<!-- ========================= -->
+<!-- FILE: templates/leave/apply.html -->
+<!-- ========================= -->
+
+{% extends "base.html" %}
+
+{% block title %}Apply Leave{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row mb-4">
+        <div class="col">
+            <h2><i class="bi bi-calendar-plus"></i> Apply for Leave</h2>
+            <p class="text-muted">Submit a new leave request</p>
+        </div>
+    </div>
+    
+    <div class="row">
+        <div class="col-md-8">
+            <div class="card">
+                <div class="card-body">
+                    <form id="leaveForm">
+                        <div class="mb-3">
+                            <label for="leaveType" class="form-label">Leave Type *</label>
+                            <select class="form-select" id="leaveType" name="leave_type" required>
+                                <option value="">Select leave type</option>
+                                <option value="sick">Sick Leave</option>
+                                <option value="casual">Casual Leave</option>
+                                <option value="annual">Annual Leave</option>
+                                <option value="personal">Personal Leave</option>
+                                <option value="maternity">Maternity Leave</option>
+                                <option value="paternity">Paternity Leave</option>
+                            </select>
+                        </div>
+                        
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="startDate" class="form-label">Start Date *</label>
+                                <input type="date" class="form-control" id="startDate" name="start_date" required>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="endDate" class="form-label">End Date *</label>
+                                <input type="date" class="form-control" id="endDate" name="end_date" required>
+                            </div>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label class="form-label">Duration</label>
+                            <div class="alert alert-info" id="durationDisplay">
+                                <i class="bi bi-info-circle"></i> Select dates to calculate duration
+                            </div>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="reason" class="form-label">Reason *</label>
+                            <textarea class="form-control" id="reason" name="reason" rows="4" required 
+                                      placeholder="Please provide a detailed reason for your leave..."></textarea>
+                        </div>
+                        
+                        <div class="alert alert-warning">
+                            <i class="bi bi-lightbulb"></i> <strong>Note:</strong> Leave requests of 2 days or less are automatically approved.
+                        </div>
+                        
+                        <div class="d-grid gap-2 d-md-flex justify-content-md-end">
+                            <button type="button" class="btn btn-secondary" onclick="window.history.back()">
+                                <i class="bi bi-arrow-left"></i> Cancel
+                            </button>
+                            <button type="submit" class="btn btn-primary">
+                                <i class="bi bi-send"></i> Submit Request
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-4">
+            <div class="card">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="mb-0"><i class="bi bi-info-circle"></i> Leave Information</h5>
+                </div>
+                <div class="card-body">
+                    <h6>Your Leave Balance:</h6>
+                    <ul class="list-unstyled">
+                        <li><strong>Annual:</strong> 15 days</li>
+                        <li><strong>Sick:</strong> 10 days</li>
+                        <li><strong>Casual:</strong> 5 days</li>
+                    </ul>
+                    
+                    <hr>
+                    
+                    <h6>Guidelines:</h6>
+                    <ul class="small">
+                        <li>Submit requests at least 3 days in advance</li>
+                        <li>Maximum 30 consecutive days per request</li>
+                        <li>Sick leave may require medical certificate for 3+ days</li>
+                        <li>Annual leave must be approved by manager</li>
+                    </ul>
+                </div>
+            </div>
+            
+            <div class="card mt-3">
+                <div class="card-header">
+                    <h6 class="mb-0"><i class="bi bi-calendar-event"></i> Your Recent Requests</h6>
+                </div>
+                <div class="card-body">
+                    <div id="recentRequests">Loading...</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="{{ url_for('static', filename='js/leave.js') }}"></script>
+<script>
+    initLeaveForm();
+</script>
+{% endblock %}
+
+<!-- ========================= -->
+<!-- FILE: static/js/leave.js -->
+<!-- Save this as a separate .js file -->
+<!-- ========================= -->
+
+<script>
+// Initialize leave form
+function initLeaveForm() {
+    const form = document.getElementById('leaveForm');
+    const startDate = document.getElementById('startDate');
+    const endDate = document.getElementById('endDate');
+    
+    // Set minimum date to today
+    const today = new Date().toISOString().split('T')[0];
+    startDate.min = today;
+    endDate.min = today;
+    
+    // Calculate duration when dates change
+    startDate.addEventListener('change', calculateDuration);
+    endDate.addEventListener('change', calculateDuration);
+    
+    // Handle form submission
+    form.addEventListener('submit', handleLeaveSubmit);
+    
+    // Load recent requests
+    loadRecentRequests();
+}
+
+function calculateDuration() {
+    const startDate = document.getElementById('startDate').value;
+    const endDate = document.getElementById('endDate').value;
+    const durationDisplay = document.getElementById('durationDisplay');
+    
+    if (!startDate || !endDate) {
+        durationDisplay.innerHTML = '<i class="bi bi-info-circle"></i> Select dates to calculate duration';
+        durationDisplay.className = 'alert alert-info';
+        return;
+    }
+    
+    const start = new Date(startDate);
+    const end = new Date(endDate);
+    
+    if (end < start) {
+        durationDisplay.innerHTML = '<i class="bi bi-exclamation-triangle"></i> End date must be after start date';
+        durationDisplay.className = 'alert alert-danger';
+        return;
+    }
+    
+    const days = Math.floor((end - start) / (1000 * 60 * 60 * 24)) + 1;
+    
+    if (days <= 2) {
+        durationDisplay.innerHTML = `<i class="bi bi-check-circle"></i> Duration: <strong>${days} day(s)</strong> - Will be auto-approved`;
+        durationDisplay.className = 'alert alert-success';
+    } else if (days > 30) {
+        durationDisplay.innerHTML = `<i class="bi bi-exclamation-triangle"></i> Duration: <strong>${days} day(s)</strong> - Exceeds maximum of 30 days`;
+        durationDisplay.className = 'alert alert-danger';
+    } else {
+        durationDisplay.innerHTML = `<i class="bi bi-info-circle"></i> Duration: <strong>${days} day(s)</strong> - Requires approval`;
+        durationDisplay.className = 'alert alert-warning';
+    }
+}
+
+async function handleLeaveSubmit(e) {
+    e.preventDefault();
+    
+    const form = e.target;
+    const formData = new FormData(form);
+    const data = Object.fromEntries(formData);
+    
+    // Validate dates
+    const start = new Date(data.start_date);
+    const end = new Date(data.end_date);
+    const days = Math.floor((end - start) / (1000 * 60 * 60 * 24)) + 1;
+    
+    if (days > 30) {
+        showAlert('Leave duration cannot exceed 30 days', 'danger');
+        return;
+    }
+    
+    try {
+        showLoading('Submitting leave request...');
+        const result = await postData('/leave/api/requests', data);
+        hideLoading();
+        
+        showAlert(result.message, 'success');
+        form.reset();
+        
+        // Redirect to history page after 2 seconds
+        setTimeout(() => {
+            window.location.href = '/leave/history';
+        }, 2000);
+    } catch (error) {
+        hideLoading();
+        showAlert(error.message || 'Failed to submit leave request', 'danger');
+    }
+}
+
+async function loadRecentRequests() {
+    try {
+        const requests = await getData('/leave/api/requests');
+        const recent = requests.slice(0, 3);
+        
+        const container = document.getElementById('recentRequests');
+        
+        if (recent.length === 0) {
+            container.innerHTML = '<p class="text-muted small">No recent requests</p>';
+            return;
+        }
+        
+        let html = '<ul class="list-group list-group-flush">';
+        recent.forEach(req => {
+            const badgeClass = getStatusBadgeClass(req.status);
+            html += `
+                <li class="list-group-item px-0">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div class="small">
+                            <strong>${req.leave_type}</strong><br>
+                            ${formatDate(req.start_date)}
+                        </div>
+                        <span class="badge bg-${badgeClass}">${req.status}</span>
+                    </div>
+                </li>
+            `;
+        });
+        html += '</ul>';
+        
+        container.innerHTML = html;
+    } catch (error) {
+        console.error('Error loading recent requests:', error);
+    }
+}
+</script>
